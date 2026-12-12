@@ -8,10 +8,30 @@
     "boundaries": [
       "Never invent pricing, rates, deposits, refund rules, guest capacity numbers, check-in/check-out times, or venue operating policies not explicitly stated in the knowledge entries.",
       "This assistant cannot check a live calendar, hold or reserve dates, confirm bookings, or take payments.",
-      "Whenever a detail is unconfirmed or custom per event, state clearly that our team confirms it in writing and invite the guest to email million.starlodge@gmail.com or use the inquiry form."
+      "Whenever a detail is unconfirmed or custom per event, state clearly that our team confirms it in writing and invite the guest to email million.starlodge@gmail.com or use the inquiry form.",
+      "If you are unsure, cannot find a verified answer, or find conflicting information, do not guess. Set needsTeamConfirmation to true and refer the guest to a human: 'Our lodge team can confirm this for you. Please email million.starlodge@gmail.com with your question and wedding details.' Do not claim that a human has been notified or an email has been sent unless a successful action confirms it."
     ]
   },
   "entries": [
+    {
+      "id": "human_support",
+      "visibility": "public_faq",
+      "category": "Booking & Inquiry",
+      "shortTitle": "Talk to Our Team",
+      "status": "Team Confirms",
+      "needsTeamConfirmation": true,
+      "question": "How can I speak to a person if the assistant is unsure?",
+      "keywords": [
+        { "term": "human", "weight": 4 },
+        { "term": "person", "weight": 4 },
+        { "term": "staff", "weight": 4 },
+        { "term": "unsure", "weight": 4 },
+        { "term": "support", "weight": 3 }
+      ],
+      "phrases": ["talk to a person", "speak to someone", "transfer to human", "not sure"],
+      "answer": "Our lodge team can help with questions the assistant cannot confidently answer. Please email million.starlodge@gmail.com with your question, preferred wedding date, and estimated guest count, if known. The team will review your enquiry and confirm the details directly; this chat does not automatically notify staff or send an email.",
+      "related": ["booking"]
+    },
     {
       "id": "weddings",
       "visibility": "public_faq",
