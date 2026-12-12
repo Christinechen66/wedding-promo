@@ -2,3 +2,5 @@
 .env
 .env.*
 !.env.example
+backend/.data/
+node_modules/

@@ -1,0 +1,57 @@
+{
+  "primary": "gemini-2.5-flash",
+  "backups": [
+    "gemini-2.5-flash-lite"
+  ],
+  "retryableHttpStatuses": [408, 429, 500, 502, 503, 504],
+  "models": {
+    "gemini-2.5-flash": {
+      "provider": "gemini",
+      "label": "Gemini 2.5 Flash",
+      "timeoutMs": 9000,
+      "temperature": 0.2,
+      "maxOutputTokens": 450,
+      "pricingPer1M": {
+        "inputUsd": 0.30,
+        "outputUsd": 2.50,
+        "thinkingUsd": 2.50
+      }
+    },
+    "gemini-2.5-flash-lite": {
+      "provider": "gemini",
+      "label": "Gemini 2.5 Flash-Lite (Backup)",
+      "timeoutMs": 7000,
+      "temperature": 0.2,
+      "maxOutputTokens": 450,
+      "pricingPer1M": {
+        "inputUsd": 0.10,
+        "outputUsd": 0.40,
+        "thinkingUsd": 0.40
+      }
+    },
+    "gemini-3.5-flash": {
+      "provider": "gemini",
+      "label": "Gemini 3.5 Flash (Optional Slot)",
+      "timeoutMs": 9000,
+      "temperature": 0.2,
+      "maxOutputTokens": 450,
+      "pricingPer1M": {
+        "inputUsd": 0.30,
+        "outputUsd": 2.50,
+        "thinkingUsd": 2.50
+      }
+    },
+    "gemini-4-hydrogen": {
+      "provider": "gemini",
+      "label": "Gemini 4 Hydrogen (Optional Slot)",
+      "timeoutMs": 10000,
+      "temperature": 0.2,
+      "maxOutputTokens": 450,
+      "pricingPer1M": {
+        "inputUsd": 0.50,
+        "outputUsd": 3.00,
+        "thinkingUsd": 3.00
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "million-star-wedding-backend",
+  "version": "1.0.0",
+  "description": "Cloud Run backend for Million Star Mountain Weddings guest Q&A, knowledge selection, Gemini model routing, logging, and Gmail drafts.",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js"
+  }
+}
