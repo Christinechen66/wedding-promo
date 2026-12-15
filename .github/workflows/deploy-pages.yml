@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
+          cp robots.txt sitemap.xml _site/
           cp -R assets _site/assets
 
       - name: Upload site artifact
