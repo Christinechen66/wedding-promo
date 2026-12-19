@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.env.*
+backend/.env
+backend/.data
+node_modules
+README.md
+CNAME

@@ -3,6 +3,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Million Star Retreat | Golden, BC</title>
   <meta name="description" content="Million Star Retreat in Golden, British Columbia — your mountain escape for weddings, peaceful stays, and unforgettable celebrations.">
+  <meta name="wedding-api-base" content="">
   <link rel="canonical" href="https://millionstarretreats.com/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1897,8 +1898,8 @@
           item.answer,
           item.category,
           item.shortTitle,
-          ...item.phrases,
-          ...item.keywords.map(k => k.term)
+          ...(item.phrases || []),
+          ...(item.keywords || []).map(k => k.term)
         ].join(" ").toLowerCase();
         if (haystack.includes(q)) return true;
         return qTokens.length > 0 && qTokens.every(t => haystack.includes(t));
@@ -2099,24 +2100,39 @@
       log.scrollTop = log.scrollHeight;
     }
 
+    const apiBaseMeta = document.querySelector('meta[name="wedding-api-base"]');
+    const API_BASE = ((window.WEDDING_API_BASE || (apiBaseMeta && apiBaseMeta.content) || "")).replace(/\/+$/, "");
+    const CAN_CALL_API = window.location.protocol === "http:" || window.location.protocol === "https:";
+    let chatSessionId = (() => {
+      try {
+        return sessionStorage.getItem("million_star_chat_session") || "";
+      } catch {
+        return "";
+      }
+    })();
+
+    function saveSessionId(id) {
+      if (!id) return;
+      chatSessionId = id;
+      try {
+        sessionStorage.setItem("million_star_chat_session", id);
+      } catch {}
+    }
+
     function resetChat() {
       log.innerHTML = "";
+      saveSessionId("");
+      try { sessionStorage.removeItem("million_star_chat_session"); } catch {}
       appendMessage({
         role: "bot",
-        text: "Welcome to Million Star Mountain Weddings! Ask any guest or planning question — like what to wear on the grass setting, cottage stays, catering & suppliers, weather plans, or checking availability."
+        text: "Welcome to Million Star Retreat! Ask any guest or planning question — like what to wear on the grass setting, cottage stays, catering & suppliers, weather plans, or checking availability."
       });
     }
 
-    function submitQuestion(rawQuestion) {
-      const q = (rawQuestion || "").trim();
-      if (!q) return;
-
-      appendMessage({ role: "user", text: q });
-
+    function answerLocally(q) {
       const smallTalk = detectSmallTalk(q);
       if (smallTalk) {
-        appendMessage({ role: "bot", text: smallTalk.text });
-        return;
+        return { text: smallTalk.text, entry: null, relatedEntries: [], showPrefill: false };
       }
 
       const { best, secondary } = matchKnowledge(q);
@@ -2127,27 +2143,118 @@
           const found = knowledgeBase.find(item => item.id === id);
           if (found && !relatedSet.has(found.id)) relatedSet.set(found.id, found);
         });
-
-        appendMessage({
-          role: "bot",
+        return {
           text: best.answer,
           entry: best,
           relatedEntries: Array.from(relatedSet.values()).slice(0, 2),
-          originalQuery: q,
           showPrefill: best.needsTeamConfirmation
-        });
-      } else {
-        const fallbackTopics = ["setting", "cottage", "booking"]
-          .map(id => knowledgeBase.find(item => item.id === id))
-          .filter(Boolean);
+        };
+      }
 
-        appendMessage({
-          role: "bot",
-          text: "That specific detail has not yet been confirmed in our venue knowledge base. You can send your question directly to our team at million.starlodge@gmail.com or pre-fill the inquiry form below.",
-          relatedEntries: fallbackTopics,
-          originalQuery: q,
-          showPrefill: true
+      const fallbackTopics = ["setting", "cottage", "booking"]
+        .map(id => knowledgeBase.find(item => item.id === id))
+        .filter(Boolean);
+
+      return {
+        text: "That specific detail has not yet been confirmed in our venue knowledge base. You can send your question directly to our team at million.starlodge@gmail.com or pre-fill the inquiry form below.",
+        entry: null,
+        relatedEntries: fallbackTopics,
+        showPrefill: true
+      };
+    }
+
+    async function submitQuestion(rawQuestion) {
+      const q = (rawQuestion || "").trim();
+      if (!q) return;
+
+      appendMessage({ role: "user", text: q });
+
+      const pendingWrap = document.createElement("div");
+      pendingWrap.className = "chat-msg chat-msg--bot";
+      const pendingBubble = document.createElement("div");
+      pendingBubble.className = "chat-bubble";
+      pendingBubble.textContent = "Checking our venue knowledge...";
+      pendingWrap.appendChild(pendingBubble);
+      log.appendChild(pendingWrap);
+      log.scrollTop = log.scrollHeight;
+
+      if (CAN_CALL_API) {
+        try {
+          const res = await fetch(`${API_BASE}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question: q,
+              sessionId: chatSessionId || undefined
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.sessionId) saveSessionId(data.sessionId);
+            pendingWrap.remove();
+            appendMessage({
+              role: "bot",
+              text: data.reply,
+              entry: data.primaryTopic
+                ? {
+                    category: data.primaryTopic.category,
+                    status: data.primaryTopic.status,
+                    needsTeamConfirmation: Boolean(data.needsTeamConfirmation),
+                    question: q
+                  }
+                : null,
+              relatedEntries: (data.suggestedTopics || []).map(t => ({
+                id: t.id,
+                shortTitle: t.shortTitle,
+                question: t.question
+              })),
+              originalQuery: q,
+              showPrefill: Boolean(data.needsTeamConfirmation)
+            });
+            return;
+          }
+        } catch {
+          // Fall through to local knowledge matcher when backend is offline
+        }
+      }
+
+      pendingWrap.remove();
+      const local = answerLocally(q);
+      appendMessage({
+        role: "bot",
+        text: local.text,
+        entry: local.entry,
+        relatedEntries: local.relatedEntries,
+        originalQuery: q,
+        showPrefill: local.showPrefill
+      });
+    }
+
+    async function loadBackendFaq() {
+      if (!CAN_CALL_API) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/faq`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data.items) || !data.items.length) return;
+        const existingById = new Map(knowledgeBase.map(item => [item.id, item]));
+        knowledgeBase.length = 0;
+        data.items.forEach(item => {
+          const localMatch = existingById.get(item.id);
+          knowledgeBase.push({
+            ...item,
+            keywords: localMatch?.keywords || [],
+            phrases: localMatch?.phrases || []
+          });
         });
+        categories.length = 0;
+        categories.push("All Topics", ...new Set(knowledgeBase.map(item => item.category)));
+        tabKb.textContent = `Knowledge (${knowledgeBase.length})`;
+        renderCategoryButtons();
+        renderFaqList();
+        if (!viewKb.hidden) renderChatKnowledgeList();
+      } catch {
+        // Keep built-in fallback FAQ list when backend is unavailable
       }
     }
 
@@ -2252,12 +2359,14 @@
     renderCategoryButtons();
     renderFaqList();
     resetChat();
+    loadBackendFaq();
 
-    document.getElementById('inquiry-form').onsubmit = e => {
+    document.getElementById('inquiry-form').onsubmit = async e => {
       e.preventDefault();
       const f = new FormData(e.target);
       const details = {
         type: 'wedding_inquiry',
+        sessionId: chatSessionId || undefined,
         name: f.get('name'),
         email: f.get('email'),
         preferred_date: f.get('date'),
@@ -2266,15 +2375,42 @@
         optional_hospitality: f.has('hospitality'),
         message: f.get('message')
       };
-      const body = Object.entries(details).map(([k, v]) => k.replaceAll('_', ' ') + ': ' + v).join('\n');
+      const body = Object.entries(details)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => k.replaceAll('_', ' ') + ': ' + v)
+        .join('\n');
       const a = document.getElementById('download-inquiry');
       if (a.dataset.blob) URL.revokeObjectURL(a.dataset.blob);
       a.href = URL.createObjectURL(new Blob([JSON.stringify(details, null, 2)], { type: 'application/json' }));
       a.dataset.blob = a.href;
       a.download = 'million-star-wedding-inquiry.json';
       a.hidden = false;
-      document.getElementById('inquiry-status').textContent = 'Your email draft is ready to open. Send it from your email app, or download the inquiry details. Nothing has been submitted through this page.';
-      window.location.href = 'mailto:million.starlodge@gmail.com?subject=' + encodeURIComponent('Wedding availability and package inquiry') + '&body=' + encodeURIComponent(body);
+
+      const statusEl = document.getElementById('inquiry-status');
+      const mailtoHref = 'mailto:million.starlodge@gmail.com?subject=' + encodeURIComponent('Wedding availability and package inquiry') + '&body=' + encodeURIComponent(body);
+
+      if (CAN_CALL_API) {
+        statusEl.textContent = 'Saving your inquiry...';
+        try {
+          const res = await fetch(`${API_BASE}/api/inquiries`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(details)
+          });
+          if (res.ok) {
+            const saved = await res.json();
+            statusEl.textContent = saved.gmailDraftCreated
+              ? `Your inquiry (${saved.inquiryId}) has been saved and a team review draft was prepared. Our team will confirm availability and details with you directly.`
+              : `Your inquiry (${saved.inquiryId}) has been saved. You can also send an email copy or download your inquiry details below.`;
+            return;
+          }
+        } catch {
+          // Fall back to opening the user's email app
+        }
+      }
+
+      statusEl.textContent = 'Your email draft is ready to open. Send it from your email app, or download the inquiry details. Nothing has been submitted through this page.';
+      window.location.href = mailtoHref;
     };
 
   </script>

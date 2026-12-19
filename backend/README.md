@@ -35,6 +35,7 @@ cp .env.example .env
 npm start
 ```
 
+- Website UI: `GET http://localhost:8080/`
 - Health check: `GET http://localhost:8080/healthz`
 - Public FAQ: `GET http://localhost:8080/api/faq`
 - Guest chat: `POST http://localhost:8080/api/chat`
@@ -43,20 +44,21 @@ npm start
 
 ---
 
-## 3. Deploying to Google Cloud Run
+## 3. Deploying Website + Backend Together to Google Cloud Run (Private Repo)
 
 1. **Store secrets in Google Secret Manager:**
    - `GEMINI_API_KEY`
    - `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET`, `GMAIL_OAUTH_REFRESH_TOKEN` (`https://www.googleapis.com/auth/gmail.compose` scope)
 2. **Create Firestore (Native mode)** in your GCP project and optionally a **private Cloud Storage bucket** containing `venue-knowledge.json`.
-3. **Deploy from `backend/`:**
+3. **Deploy from the repository root** (uses root `Dockerfile` so Cloud Run serves `index.html`, `assets/`, and `/api/*` together):
    ```bash
-   gcloud run deploy wedding-assistant-api \
+   gcloud run deploy million-star-retreat \
      --source . \
      --region us-west1 \
      --allow-unauthenticated \
-     --set-env-vars="LOG_STORAGE_MODE=firestore,GCP_PROJECT_ID=YOUR_PROJECT_ID,ALLOWED_ORIGINS=https://YOUR_USER.github.io" \
+     --set-env-vars="LOG_STORAGE_MODE=firestore,GCP_PROJECT_ID=YOUR_PROJECT_ID,ALLOWED_ORIGINS=https://millionstarretreats.com" \
      --set-secrets="GEMINI_API_KEY=GEMINI_API_KEY:latest,GMAIL_OAUTH_CLIENT_ID=GMAIL_OAUTH_CLIENT_ID:latest,GMAIL_OAUTH_CLIENT_SECRET=GMAIL_OAUTH_CLIENT_SECRET:latest,GMAIL_OAUTH_REFRESH_TOKEN=GMAIL_OAUTH_REFRESH_TOKEN:latest"
    ```
-4. **Connect GitHub Pages (`index.html`):**
-   Set `<meta name="wedding-api-base" content="https://YOUR_CLOUD_RUN_URL">` in `index.html`.
+4. **Map custom domain (`millionstarretreats.com`):**
+   - In **Cloud Run → Domain Mappings**, map `millionstarretreats.com` (and optionally `www.millionstarretreats.com`) to `million-star-retreat`.
+   - Replace the GitHub Pages `A` records (`185.199.108-111.153`) at your DNS registrar with the records shown by Cloud Run.

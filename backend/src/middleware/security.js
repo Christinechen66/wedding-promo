@@ -23,14 +23,21 @@ export function checkRateLimit(ip, maxPerMinute) {
   return { allowed: true, remaining: Math.max(0, maxPerMinute - timestamps.length) };
 }
 
-export function isOriginAllowed(origin, allowedOrigins) {
+export function isOriginAllowed(origin, allowedOrigins, requestHost) {
   if (!origin) return true;
+  if (requestHost) {
+    try {
+      if (new URL(origin).host === requestHost) return true;
+    } catch {
+      return false;
+    }
+  }
   return allowedOrigins.includes("*") || allowedOrigins.includes(origin);
 }
 
 export function applyCorsHeaders(req, res, allowedOrigins) {
   const origin = req.headers.origin;
-  if (origin && isOriginAllowed(origin, allowedOrigins)) {
+  if (origin && isOriginAllowed(origin, allowedOrigins, req.headers.host)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   }

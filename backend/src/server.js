@@ -13,6 +13,7 @@ import {
 } from "./storage/database.js";
 import { createGmailReviewDraft } from "./gmail/draftService.js";
 import { getClientIp, checkRateLimit, isOriginAllowed, applyCorsHeaders } from "./middleware/security.js";
+import { resolvePublicDir, tryServeStatic } from "./static/serveStatic.js";
 
 const MAX_BODY_BYTES = 32 * 1024;
 
@@ -310,19 +311,20 @@ async function handleInquiry(req, res, config, db) {
 export function startServer() {
   const config = getConfig();
   const db = createDatabase(config);
+  const publicDir = resolvePublicDir();
 
   const server = http.createServer(async (req, res) => {
     applyCorsHeaders(req, res, config.allowedOrigins);
 
     if (req.method === "OPTIONS") {
-      if (!isOriginAllowed(req.headers.origin, config.allowedOrigins)) {
+      if (!isOriginAllowed(req.headers.origin, config.allowedOrigins, req.headers.host)) {
         return sendJson(res, 403, { error: "Origin not allowed" });
       }
       res.statusCode = 204;
       return res.end();
     }
 
-    if (req.headers.origin && !isOriginAllowed(req.headers.origin, config.allowedOrigins)) {
+    if (req.headers.origin && !isOriginAllowed(req.headers.origin, config.allowedOrigins, req.headers.host)) {
       return sendJson(res, 403, { error: "Origin not allowed" });
     }
 
@@ -352,6 +354,10 @@ export function startServer() {
         return await handleInquiry(req, res, config, db);
       }
 
+      if (await tryServeStatic(req, res, url.pathname, publicDir)) {
+        return;
+      }
+
       return sendJson(res, 404, { error: "Not found" });
     } catch (err) {
       emitStructuredLog("ERROR", {
@@ -369,6 +375,7 @@ export function startServer() {
       event: "server_started",
       port: config.port,
       storageMode: db.mode,
+      publicDir,
       primaryModel: config.modelPlan.primary,
       backupModels: config.modelPlan.orderedModels.slice(1).map(m => m.id)
     });
